@@ -29,7 +29,12 @@ import {
 } from './lib/i18n';
 import { parseUtterance } from './lib/parser';
 import {
+  abortActiveRecognition,
+  isAndroidDevice,
+  isSpeechOutputActive,
   isSpeechRecognitionSupported,
+  mapSpeechErrorMessage,
+  sampleNoiseLevel,
   speakText,
   startNoiseMeter,
   startSpeechRecognition,
@@ -88,6 +93,14 @@ export function App() {
 
   const stopRecRef = useRef<(() => void) | null>(null);
   const stopNoiseRef = useRef<(() => void) | null>(null);
+  const listenTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const listenDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const safetyOpenRef = useRef(safetyOpen);
+  const beginRecognitionRef = useRef<(allowDesktopRetry?: boolean) => void>(() => {});
+
+  useEffect(() => {
+    safetyOpenRef.current = safetyOpen;
+  }, [safetyOpen]);
 
   useEffect(() => {
     saveEntries(entries);
@@ -102,24 +115,66 @@ export function App() {
     [entries, settings.shiftHoursToday],
   );
 
-  const say = useCallback(
-    async (text: string) => {
-      setReplyText(text);
-      const res = await speakText(text, settings.language, settings.voiceReplies);
-      setNoVoiceWarning(res.reason === 'no-voice');
-    },
-    [settings.language, settings.voiceReplies],
-  );
+  const clearListenTimers = useCallback(() => {
+    if (listenTimeoutRef.current) {
+      clearTimeout(listenTimeoutRef.current);
+      listenTimeoutRef.current = null;
+    }
+    if (listenDelayRef.current) {
+      clearTimeout(listenDelayRef.current);
+      listenDelayRef.current = null;
+    }
+  }, []);
 
   const stopListening = useCallback(() => {
-    stopRecRef.current?.();
+    clearListenTimers();
+    abortActiveRecognition();
     stopRecRef.current = null;
     stopNoiseRef.current?.();
     stopNoiseRef.current = null;
     setListening(false);
-    setNoiseLevel(0);
-    setHighNoise(false);
-  }, []);
+    if (!isAndroidDevice()) {
+      setNoiseLevel(0);
+      setHighNoise(false);
+    }
+  }, [clearListenTimers]);
+
+  const say = useCallback(
+    async (text: string, listenAfter = false) => {
+      setReplyText(text);
+      const res = await speakText(text, settings.language, settings.voiceReplies);
+      setNoVoiceWarning(res.reason === 'no-voice');
+      if (listenAfter && isSpeechRecognitionSupported()) {
+        if (listenDelayRef.current) clearTimeout(listenDelayRef.current);
+        listenDelayRef.current = setTimeout(() => {
+          beginRecognitionRef.current(true);
+        }, 300);
+      }
+    },
+    [settings.language, settings.voiceReplies],
+  );
+
+  useEffect(() => {
+    if (!safetyOpen) {
+      clearListenTimers();
+      return;
+    }
+    if (!isSpeechRecognitionSupported()) return;
+    let cancelled = false;
+    void speakText('Emergency SOS. Say cancel to stop.', settings.language, settings.voiceReplies).then(
+      () => {
+        if (cancelled || !safetyOpenRef.current) return;
+        listenDelayRef.current = setTimeout(() => {
+          if (safetyOpenRef.current) {
+            beginRecognitionRef.current(true);
+          }
+        }, 300);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [clearListenTimers, safetyOpen, settings.language, settings.voiceReplies]);
 
   const commitPendingIntent = useCallback(
     (intent: ParsedIntent) => {
@@ -321,7 +376,7 @@ export function App() {
       ) {
         setPendingIntent(parsed);
         const prompt = formatConfirmationPrompt(parsed, settings.language);
-        void say(prompt);
+        void say(prompt, true);
         return;
       }
 
@@ -344,6 +399,98 @@ export function App() {
     ],
   );
 
+  const beginRecognitionOnly = useCallback(
+    (allowDesktopRetry = true) => {
+      if (!isSpeechRecognitionSupported()) {
+        setMicBanner(
+          'Voice mic is not supported in this browser. Use the sample chips or type below.',
+        );
+        setListening(false);
+        return;
+      }
+
+      stopSpeaking();
+      clearListenTimers();
+      setListening(true);
+
+      // 10-second listening timeout so UI never gets stuck
+      listenTimeoutRef.current = setTimeout(() => {
+        stopListening();
+        setNeedsRetry(true);
+        setReplyText("Didn't hear anything. Tap and speak again.");
+      }, 10_000);
+
+      const stopRec = startSpeechRecognition(settings.language, {
+        onInterim: (text) => setTranscript(text),
+        onFinal: (text, confidence) => {
+          stopListening();
+          processTranscript(text, confidence);
+        },
+        onError: (errCode) => {
+          // On desktop, if audio-capture fails while live noise meter is open, release stream and retry once
+          if (
+            allowDesktopRetry &&
+            !isAndroidDevice() &&
+            (errCode === 'audio-capture' || errCode === 'service-not-allowed') &&
+            stopNoiseRef.current
+          ) {
+            stopNoiseRef.current();
+            stopNoiseRef.current = null;
+            clearListenTimers();
+            beginRecognitionRef.current(false);
+            return;
+          }
+
+          stopListening();
+          if (errCode === 'aborted') {
+            return;
+          }
+
+          if (errCode === 'not-allowed') {
+            setMicBanner(
+              'Microphone permission blocked. Allow the microphone in Chrome site settings, or use the sample chips.',
+            );
+          } else if (errCode === 'unsupported') {
+            setMicBanner(
+              'Voice mic is not supported in this browser. Use the sample chips or type below.',
+            );
+          }
+
+          const friendly = mapSpeechErrorMessage(errCode);
+          if (friendly) {
+            setNeedsRetry(true);
+            setReplyText(friendly);
+            if (!isSpeechOutputActive()) {
+              void speakText(friendly, settings.language, settings.voiceReplies);
+            }
+          }
+        },
+        onEnd: () => {
+          clearListenTimers();
+          stopNoiseRef.current?.();
+          stopNoiseRef.current = null;
+          setListening(false);
+
+          // Auto-restart ONLY for SOS countdown "cancel" listening, with 500ms delay
+          if (safetyOpenRef.current && isSpeechRecognitionSupported()) {
+            listenDelayRef.current = setTimeout(() => {
+              if (safetyOpenRef.current) {
+                beginRecognitionRef.current(false);
+              }
+            }, 500);
+          }
+        },
+      });
+
+      stopRecRef.current = stopRec;
+    },
+    [clearListenTimers, processTranscript, settings.language, settings.voiceReplies, stopListening],
+  );
+
+  useEffect(() => {
+    beginRecognitionRef.current = beginRecognitionOnly;
+  }, [beginRecognitionOnly]);
+
   const handleMicToggle = () => {
     if (listening) {
       stopListening();
@@ -357,10 +504,31 @@ export function App() {
       return;
     }
 
+    // Cancel any active speech output first, then listen
     stopSpeaking();
+    clearListenTimers();
     setTranscript('');
     setNeedsRetry(false);
     setListening(true);
+
+    if (isAndroidDevice()) {
+      // On Android, take a short ~1.5s noise sample, release the stream completely, then start recognition
+      void sampleNoiseLevel(
+        1500,
+        (level, isHigh) => {
+          setNoiseLevel(level);
+          setHighNoise(isHigh);
+        },
+        () => {
+          setMicBanner(
+            'Mic permission is blocked. Allow the microphone in Chrome site settings, or use the sample chips.',
+          );
+        },
+      ).then(() => {
+        beginRecognitionOnly(false);
+      });
+      return;
+    }
 
     startNoiseMeter(
       (level, isHigh) => {
@@ -369,45 +537,14 @@ export function App() {
       },
       () => {
         setMicBanner(
-          'Microphone permission denied. Enable mic access or use the sample chips / text box below.',
+          'Mic permission is blocked. Allow the microphone in Chrome site settings, or use the sample chips.',
         );
       },
     ).then((stopFn) => {
       stopNoiseRef.current = stopFn;
     });
 
-    const stopRec = startSpeechRecognition(settings.language, {
-      onInterim: (text) => setTranscript(text),
-      onFinal: (text, confidence) => {
-        stopListening();
-        processTranscript(text, confidence);
-      },
-      onError: (errCode) => {
-        stopListening();
-        if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
-          setMicBanner(
-            'Microphone permission denied. Enable mic access or use the sample chips / text box below.',
-          );
-        } else if (errCode === 'unsupported') {
-          setMicBanner(
-            'Voice mic is not supported in this browser. Use the sample chips or type below.',
-          );
-        } else if (errCode === 'no-speech') {
-          setNeedsRetry(true);
-          void say(getRetryMessage(settings.language));
-        } else {
-          setNeedsRetry(true);
-          void say(getRetryMessage(settings.language));
-        }
-      },
-      onEnd: () => {
-        stopNoiseRef.current?.();
-        stopNoiseRef.current = null;
-        setListening(false);
-      },
-    });
-
-    stopRecRef.current = stopRec;
+    beginRecognitionOnly(true);
   };
 
   const handleStartNextOrderDemo = () => {
@@ -416,7 +553,7 @@ export function App() {
     setNextOrderPending(DEMO_NEXT_ORDER);
     const msg = `New ${DEMO_NEXT_ORDER.platform} order. Pickup at ${DEMO_NEXT_ORDER.pickup}. Drop at ${DEMO_NEXT_ORDER.drop}. Payout ₹${DEMO_NEXT_ORDER.payout}. Say yes or no.`;
     setTranscript('Next Order Demo');
-    void say(msg);
+    void say(msg, true);
   };
 
   const handleTypedSubmit = (e: React.FormEvent) => {
