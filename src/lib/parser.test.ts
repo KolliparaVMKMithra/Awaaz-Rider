@@ -306,4 +306,116 @@ describe('parseUtterance - robustness & never guessing', () => {
       amount: 60,
     });
   });
+
+  // Part D bugfix regression cases
+  it('does not detect Porter for ek order 85 rupees', () => {
+    const res = parseUtterance('ek order 85 rupees');
+    expect(res).toEqual({
+      intent: 'log_earning',
+      amount: 85,
+      platform: undefined,
+      raw: 'ek order 85 rupees',
+    });
+  });
+
+  it('parses comma-grouped number in earned 1,200 today', () => {
+    expect(parseUtterance('earned 1,200 today')).toMatchObject({
+      intent: 'log_earning',
+      amount: 1200,
+    });
+  });
+
+  it('lets emergency and cancel beat the low-confidence gate', () => {
+    expect(parseUtterance('help', 0.3).intent).toBe('emergency');
+    expect(parseUtterance('cancel', 0.2).intent).toBe('cancel');
+  });
+
+  it('returns missing_minutes for restaurant made me wait so long', () => {
+    expect(parseUtterance('restaurant made me wait so long')).toMatchObject({
+      intent: 'unknown',
+      reason: 'missing_minutes',
+    });
+  });
+
+  it('parses hours and compound hours+minutes for delays', () => {
+    expect(parseUtterance('waited 1 hour')).toMatchObject({
+      intent: 'report_delay',
+      minutes: 60,
+    });
+    expect(parseUtterance('waited 25 minutes')).toMatchObject({
+      intent: 'report_delay',
+      minutes: 25,
+    });
+    expect(parseUtterance('2 hours 30 minutes wait')).toMatchObject({
+      intent: 'report_delay',
+      minutes: 150,
+    });
+  });
+
+  it('handles weak delay keyword late with and without time units', () => {
+    expect(parseUtterance('20 min late')).toMatchObject({
+      intent: 'report_delay',
+      minutes: 20,
+    });
+    expect(parseUtterance('customer gave tip 20 late')).toMatchObject({
+      intent: 'log_tip',
+      amount: 20,
+    });
+    expect(parseUtterance('Swiggy 120 late night')).toMatchObject({
+      intent: 'log_earning',
+      platform: 'Swiggy',
+      amount: 120,
+    });
+  });
+
+  it('skips count units when extracting amount in swiggy 2 orders 240 and swiggy 2 orders', () => {
+    expect(parseUtterance('swiggy 2 orders 240')).toMatchObject({
+      intent: 'log_earning',
+      platform: 'Swiggy',
+      amount: 240,
+    });
+    expect(parseUtterance('swiggy 2 orders')).toMatchObject({
+      intent: 'unknown',
+      reason: 'missing_amount',
+    });
+  });
+
+  it('does not detect Zomato for tomato 100', () => {
+    const res = parseUtterance('tomato 100');
+    expect(res).toMatchObject({
+      intent: 'unknown',
+      reason: 'unrecognized',
+    });
+  });
+
+  it('does not return report_wrong_address for address shipping pink', () => {
+    const res = parseUtterance('address shipping pink');
+    expect(res.intent).not.toBe('report_wrong_address');
+  });
+
+  it('parses Hindi 21-99 number word petrol paintaalis as 45', () => {
+    expect(parseUtterance('petrol paintaalis')).toMatchObject({
+      intent: 'log_expense',
+      category: 'fuel',
+      amount: 45,
+    });
+  });
+
+  it('parses Devanagari, Telugu romanized, and dedh sau petrol', () => {
+    expect(parseUtterance('पेट्रोल १५०')).toMatchObject({
+      intent: 'log_expense',
+      category: 'fuel',
+      amount: 150,
+    });
+    expect(parseUtterance('petrol nooru yabhai')).toMatchObject({
+      intent: 'log_expense',
+      category: 'fuel',
+      amount: 150,
+    });
+    expect(parseUtterance('petrol dedh sau')).toMatchObject({
+      intent: 'log_expense',
+      category: 'fuel',
+      amount: 150,
+    });
+  });
 });

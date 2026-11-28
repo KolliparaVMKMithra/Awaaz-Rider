@@ -72,7 +72,6 @@ const NUMBER_WORDS: Record<string, number> = {
   chhe: 6,
   che: 6,
   saat: 7,
-  sat: 7,
   aath: 8,
   ath: 8,
   nau: 9,
@@ -89,21 +88,147 @@ const NUMBER_WORDS: Record<string, number> = {
   bees: 20,
   bis: 20,
   ikkees: 21,
+  ikkis: 21,
   baees: 22,
+  bais: 22,
+  teyees: 23,
+  teis: 23,
+  chaubees: 24,
+  chaubis: 24,
   pachchees: 25,
   pachis: 25,
+  chhabbees: 26,
+  chhabbis: 26,
+  sattaees: 27,
+  sattais: 27,
+  atthaees: 28,
+  atthais: 28,
+  untees: 29,
+  untis: 29,
   tees: 30,
   tis: 30,
+  ikattees: 31,
+  ikattis: 31,
+  battees: 32,
+  battis: 32,
+  taintees: 33,
+  taintis: 33,
+  chautees: 34,
+  chautis: 34,
   paintees: 35,
+  paintis: 35,
+  chhattees: 36,
+  chhattis: 36,
+  saintees: 37,
+  saintis: 37,
+  adtees: 38,
+  adtis: 38,
+  untaalis: 39,
+  untalis: 39,
   chaalees: 40,
   chalis: 40,
+  iktaalis: 41,
+  iktalis: 41,
+  bayaalis: 42,
+  bayalis: 42,
+  taintaalis: 43,
+  taintalis: 43,
+  chawaalis: 44,
+  chawalis: 44,
+  paintaalis: 45,
+  paintalis: 45,
+  chhiyaalis: 46,
+  chhiyalis: 46,
+  saintaalis: 47,
+  saintalis: 47,
+  adtaalis: 48,
+  adtalis: 48,
+  unchaas: 49,
+  unchas: 49,
   pachaas: 50,
   pachas: 50,
+  ikyaawan: 51,
+  ikyawan: 51,
+  baawan: 52,
+  bawan: 52,
+  tirpan: 53,
+  chauwan: 54,
+  pachpan: 55,
+  chhappan: 56,
+  sattaawan: 57,
+  satawan: 57,
+  atthaawan: 58,
+  athawan: 58,
+  unsath: 59,
+  unsat: 59,
   saath: 60,
   sath: 60,
+  iksath: 61,
+  iksat: 61,
+  baasath: 62,
+  basat: 62,
+  tirsath: 63,
+  tirsat: 63,
+  chausath: 64,
+  chausat: 64,
+  painsath: 65,
+  painsat: 65,
+  chiyaasath: 66,
+  chhiyasath: 66,
+  sadsath: 67,
+  sadsat: 67,
+  adsath: 68,
+  adsat: 68,
+  unhattar: 69,
   sattar: 70,
+  ikhattar: 71,
+  bahattar: 72,
+  tihattar: 73,
+  chauhattar: 74,
+  pachattar: 75,
+  chhihattar: 76,
+  sathattar: 77,
+  athhattar: 78,
+  unyaasi: 79,
+  unasi: 79,
   assi: 80,
+  ikyaasi: 81,
+  ikyasi: 81,
+  bayaasi: 82,
+  bayasi: 82,
+  tiraasi: 83,
+  tirasi: 83,
+  chauraasi: 84,
+  chaurasi: 84,
+  pachaasi: 85,
+  pachasi: 85,
+  chiyaasi: 86,
+  chhiyasi: 86,
+  sataasi: 87,
+  satasi: 87,
+  atthaasi: 88,
+  athasi: 88,
+  navaasi: 89,
+  nawasi: 89,
   nabbe: 90,
+  ikyaanve: 91,
+  ikyanve: 91,
+  baanve: 92,
+  banve: 92,
+  tiraanve: 93,
+  tiranve: 93,
+  chauraanve: 94,
+  chauranve: 94,
+  panchaanve: 95,
+  panchanve: 95,
+  chiyaanve: 96,
+  chhiyanve: 96,
+  sataanve: 97,
+  satanve: 97,
+  atthaanve: 98,
+  athanve: 98,
+  ninyaanve: 99,
+  ninyanve: 99,
   dedhsau: 150,
   dhaisau: 250,
 
@@ -183,7 +308,6 @@ const NUMBER_WORDS: Record<string, number> = {
 const HUNDRED_WORDS = new Set([
   'hundred',
   'sau',
-  'so',
   'सौ',
   'nooru',
   'vanda',
@@ -346,18 +470,22 @@ const WRONG_ADDRESS_PHRASES = [
 const DELAY_KEYWORDS = [
   'wait',
   'waiting',
+  'waited',
+  'waits',
   'delay',
   'delayed',
-  'late',
   'ruka',
   'rukna',
   'intezar',
   'vechi',
   'aagalsi',
-  'लेट',
   'इंतजार',
   'ఆలస్యం',
 ];
+
+const WEAK_DELAY_KEYWORDS = ['late', 'लेट'];
+const TIME_UNIT =
+  /(min|mins|minutes?|minit|hours?|hrs?|ghanta|ghante|ganta|मिनट|घंटे|घंटा|నిమిషం|నిమిషాలు|గంట)/;
 
 const TIP_KEYWORDS = ['tip', 'tips', 'baksheesh', 'bakshish', 'टिप', 'టిప్'];
 
@@ -440,6 +568,7 @@ function normalizeDigits(input: string): string {
 function normalizeText(input: string): string {
   const withAsciiDigits = normalizeDigits(input.toLowerCase().trim());
   return withAsciiDigits
+    .replace(/(\d),(?=\d)/g, '$1')
     .replace(/[.,!?;:'"₹$()]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -458,6 +587,8 @@ function levenshtein(a: string, b: string): number {
   return dp[a.length][b.length];
 }
 
+const FUZZY_STOPLIST = new Set(['order', 'orders', 'tomato', 'user', 'over', 'cola']);
+
 export function detectPlatform(normalized: string): PlatformName | undefined {
   const collapsed = normalized.replace(/\s+/g, '');
   if (collapsed.includes('blinkit')) return 'Blinkit';
@@ -472,10 +603,10 @@ export function detectPlatform(normalized: string): PlatformName | undefined {
   // Fuzzy match for Latin tokens >= 4 chars
   for (const token of tokens) {
     if (!/^[a-z]{4,}$/.test(token)) continue;
+    if (FUZZY_STOPLIST.has(token)) continue;
     for (const [platform, aliases] of Object.entries(PLATFORM_ALIASES) as Array<[PlatformName, string[]]>) {
       const canonical = aliases[0];
-      const maxDist = canonical.length >= 6 ? 2 : 1;
-      if (levenshtein(token, canonical) <= maxDist) {
+      if (token[0] === canonical[0] && levenshtein(token, canonical) <= 1) {
         return platform;
       }
     }
@@ -497,7 +628,6 @@ export function extractNumber(rawOrNormalized: string): number | undefined {
   // Check explicit phrase shortcuts first
   if (/(dedh\s*sau|डेढ़\s*सौ)/.test(normalized)) return 150;
   if (/(dhai\s*sau|ढाई\s*सौ)/.test(normalized)) return 250;
-  if (/(aadha\s*ghanta|ardha\s*ganta|half\s*hour|आधा\s*घंटा)/.test(normalized)) return 30;
 
   // Digit match first
   const digitMatch = normalized.match(/\b(\d+(?:\.\d+)?)\b/);
@@ -513,6 +643,13 @@ export function extractNumber(rawOrNormalized: string): number | undefined {
 
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
+    if (
+      tok === 'do' &&
+      !HUNDRED_WORDS.has(tokens[i + 1] ?? '') &&
+      !THOUSAND_WORDS.has(tokens[i + 1] ?? '')
+    ) {
+      continue;
+    }
     if (tok === 'a' && i + 1 < tokens.length && HUNDRED_WORDS.has(tokens[i + 1])) {
       current = 1;
       found = true;
@@ -552,13 +689,56 @@ export function extractNumber(rawOrNormalized: string): number | undefined {
   return found && result > 0 ? result : undefined;
 }
 
+const COUNT_UNIT =
+  /^(orders?|deliver(?:y|ies)|trips?|km|kms|kilometers?|liters?|litres?|ltr|ltrs|hours?|hrs?|min|mins|minutes?)$/;
+const CURRENCY = /^(rs|rupees?|rupaye|rupaiye|rupay|rupayalu|inr)$/;
+
+export function extractAmount(normalized: string): number | undefined {
+  const tokens = normalized.split(' ');
+  const nums = tokens
+    .map((t, i) => ({ t, i }))
+    .filter(({ t }) => /^\d+(\.\d+)?$/.test(t));
+  if (nums.length) {
+    const cur = nums.find(
+      ({ i }) => CURRENCY.test(tokens[i - 1] ?? '') || CURRENCY.test(tokens[i + 1] ?? ''),
+    );
+    const pick = cur ?? nums.find(({ i }) => !COUNT_UNIT.test(tokens[i + 1] ?? ''));
+    if (!pick) return undefined;
+    const v = Math.round(Number(pick.t));
+    return v > 0 ? v : undefined;
+  }
+  return extractNumber(normalized);
+}
+
+export function extractMinutes(normalized: string): number | undefined {
+  if (/\b(?:an|one|ek|oka)\s+(?:hour|ghanta|ghante|ganta)\b/.test(normalized)) return 60;
+  if (/\bdedh\s+(?:ghanta|ghante)\b/.test(normalized)) return 90;
+  if (/\bdhai\s+ghante\b/.test(normalized)) return 150;
+  if (/(?:aadha\s*ghanta|ardha\s*ganta|half\s*hour|आधा\s*घंटा)/.test(normalized)) return 30;
+
+  const hourMatch = normalized.match(
+    /(\d+)\s*(?:hours?|hrs?|ghanta|ghante|ganta|gantalu|घंटे|घंटा|గంట|గంటలు)/,
+  );
+  const minMatch = normalized.match(
+    /(\d+)\s*(?:min|mins|minutes?|minit|मिनट|నిమిషాలు|నిమిషం)/,
+  );
+  if (hourMatch || minMatch) {
+    const h = hourMatch ? Number(hourMatch[1]) : 0;
+    const m = minMatch ? Number(minMatch[1]) : 0;
+    const total = h * 60 + m;
+    return total > 0 ? total : undefined;
+  }
+
+  return extractNumber(normalized);
+}
+
 const ADDRESS_WORDS = ['address', 'pata', 'location', 'pin', 'पता', 'एड्रेस', 'అడ్రస్'];
 const WRONG_WORDS = ['wrong', 'galat', 'tappu', 'incorrect', 'गलत', 'తప్పు'];
 
-function isWrongAddress(normalized: string): boolean {
+function isWrongAddress(tokens: string[], normalized: string): boolean {
   if (containsPhrase(normalized, WRONG_ADDRESS_PHRASES)) return true;
-  const hasAddress = ADDRESS_WORDS.some((w) => normalized.includes(w));
-  const hasWrong = WRONG_WORDS.some((w) => normalized.includes(w));
+  const hasAddress = containsKeyword(tokens, normalized, ADDRESS_WORDS);
+  const hasWrong = containsKeyword(tokens, normalized, WRONG_WORDS);
   return hasAddress && hasWrong;
 }
 
@@ -567,7 +747,10 @@ function containsPhrase(normalized: string, phrases: string[]): boolean {
 }
 
 function containsKeyword(tokens: string[], normalized: string, keywords: string[]): boolean {
-  return keywords.some((kw) => (kw.includes(' ') ? normalized.includes(kw) : tokens.includes(kw)));
+  return keywords.some((kw) => {
+    if (kw.includes(' ')) return normalized.includes(kw);
+    return /^[a-z]+$/.test(kw) ? tokens.includes(kw) : normalized.includes(kw);
+  });
 }
 
 /**
@@ -580,31 +763,32 @@ export function parseUtterance(rawInput: string, confidence = 1): ParsedIntent {
     return { intent: 'unknown', reason: 'empty', raw: rawInput };
   }
 
-  if (confidence < 0.6) {
-    return { intent: 'unknown', reason: 'low_confidence', raw };
-  }
-
   const normalized = normalizeText(raw);
   if (!normalized) {
     return { intent: 'unknown', reason: 'empty', raw };
   }
 
   const tokens = normalized.split(' ');
-  const platform = detectPlatform(normalized);
-  const num = extractNumber(normalized);
 
-  // 1. Emergency (highest priority)
+  // 1. Emergency (highest priority, beats low-confidence gate)
   if (containsKeyword(tokens, normalized, EMERGENCY_KEYWORDS)) {
     return { intent: 'emergency', raw };
   }
 
-  // 2. Cancel
+  // 2. Cancel (beats low-confidence gate)
   if (containsKeyword(tokens, normalized, CANCEL_KEYWORDS)) {
     return { intent: 'cancel', raw };
   }
 
+  if (confidence < 0.6) {
+    return { intent: 'unknown', reason: 'low_confidence', raw };
+  }
+
+  const platform = detectPlatform(normalized);
+  const amount = extractAmount(normalized);
+
   // 3. Short confirmations (only when no amount/expense/dispute intent is present)
-  if (tokens.length <= 3 && num === undefined && !platform) {
+  if (tokens.length <= 3 && amount === undefined && !platform) {
     if (containsKeyword(tokens, normalized, CONFIRM_YES_KEYWORDS)) {
       return { intent: 'confirm_yes', raw };
     }
@@ -622,42 +806,46 @@ export function parseUtterance(rawInput: string, confidence = 1): ParsedIntent {
   }
 
   // 5. Wrong address dispute
-  if (isWrongAddress(normalized)) {
+  if (isWrongAddress(tokens, normalized)) {
     return { intent: 'report_wrong_address', platform, raw };
   }
 
   // 6. Delay dispute
-  if (containsKeyword(tokens, normalized, DELAY_KEYWORDS)) {
-    if (num === undefined) {
+  const hasStrongDelay = containsKeyword(tokens, normalized, DELAY_KEYWORDS);
+  const hasWeakDelay =
+    containsKeyword(tokens, normalized, WEAK_DELAY_KEYWORDS) && TIME_UNIT.test(normalized);
+  if (hasStrongDelay || hasWeakDelay) {
+    const minutes = extractMinutes(normalized);
+    if (minutes === undefined) {
       return { intent: 'unknown', reason: 'missing_minutes', raw };
     }
-    return { intent: 'report_delay', minutes: num, platform, raw };
+    return { intent: 'report_delay', minutes, platform, raw };
   }
 
   // 7. Tip
   if (containsKeyword(tokens, normalized, TIP_KEYWORDS)) {
-    if (num === undefined) {
+    if (amount === undefined) {
       return { intent: 'unknown', reason: 'missing_amount', raw };
     }
-    return { intent: 'log_tip', amount: num, platform, raw };
+    return { intent: 'log_tip', amount, platform, raw };
   }
 
   // 8. Expense
   for (const { category, keywords } of EXPENSE_CATEGORY_KEYWORDS) {
     if (containsKeyword(tokens, normalized, keywords)) {
-      if (num === undefined) {
+      if (amount === undefined) {
         return { intent: 'unknown', reason: 'missing_amount', raw };
       }
-      return { intent: 'log_expense', category, amount: num, raw };
+      return { intent: 'log_expense', category, amount, raw };
     }
   }
 
   // 9. Earning (explicit earning keyword OR platform + amount)
   if (containsKeyword(tokens, normalized, EARNING_KEYWORDS) || platform) {
-    if (num === undefined) {
+    if (amount === undefined) {
       return { intent: 'unknown', reason: 'missing_amount', raw };
     }
-    return { intent: 'log_earning', amount: num, platform, raw };
+    return { intent: 'log_earning', amount, platform, raw };
   }
 
   return { intent: 'unknown', reason: 'unrecognized', raw };

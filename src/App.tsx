@@ -238,6 +238,7 @@ export function App() {
       const parsed = parseUtterance(cleaned, confidence);
 
       if (parsed.intent === 'emergency') {
+        if (safetyOpen) return;
         setPendingIntent(null);
         setNextOrderPending(null);
         setSafetyOpen(true);
@@ -250,9 +251,12 @@ export function App() {
           void say('SOS cancelled.');
           return;
         }
-        setPendingIntent(null);
-        setNextOrderPending(null);
-        void say(getDiscardedMessage(settings.language));
+        if (pendingIntent || nextOrderPending) {
+          setPendingIntent(null);
+          setNextOrderPending(null);
+          void say(getDiscardedMessage(settings.language));
+          return;
+        }
         return;
       }
 

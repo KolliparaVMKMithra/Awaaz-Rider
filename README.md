@@ -2,6 +2,8 @@
 
 **Hands-free voice companion for Indian delivery riders** (food & quick-commerce across Swiggy, Zomato, Zepto, Blinkit, Rapido, Uber, Ola, Porter).
 
+**Try it:** Tap any sample chip — `Petrol 150`, `Swiggy 120`, `Tip 20`, `Wait 25 min`, `Wrong address`, `Best app?`, `पेट्रोल 150`, `स्विगी 140`, `25 मिनट वेट`, `आज कितना बचा?`, `పెట్రోల్ 150`, `జెప్టో 90`, `ఈ రోజు ఎంత?` — or type in the fallback box.
+
 ## Problem
 
 Delivery riders cannot safely touch a phone while riding—rain, gloves, sun glare, and traffic noise make touchscreens unreliable. At the same time, riders:

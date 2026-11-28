@@ -78,8 +78,8 @@ export function startSpeechRecognition(
       if (!alt) continue;
       if (result.isFinal) {
         finalized = true;
-        // Some browsers report 0 when confidence is omitted; treat 0 as 0.85 fallback, otherwise use actual
-        const conf = alt.confidence > 0 ? alt.confidence : 0.85;
+        // Some browsers report 0 when confidence is omitted; treat 0 as 1 fallback, otherwise use actual
+        const conf = alt.confidence > 0 ? alt.confidence : 1;
         callbacks.onFinal(alt.transcript, conf);
       } else {
         interim += alt.transcript;
