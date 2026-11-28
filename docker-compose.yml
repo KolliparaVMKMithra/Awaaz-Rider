@@ -1,0 +1,6 @@
+services:
+  awaaz-rider:
+    build: .
+    ports:
+      - "3000:80"
+    restart: unless-stopped
